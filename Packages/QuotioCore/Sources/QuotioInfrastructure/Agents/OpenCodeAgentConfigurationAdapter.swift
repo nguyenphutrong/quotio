@@ -240,6 +240,9 @@ public actor OpenCodeAgentConfigurationAdapter: AgentConfigurationRepository {
             addVision(to: &config, context: 400_000, output: 32_768)
         } else if modelName.contains("qwen") && modelName.contains("vl") {
             addVision(to: &config, context: 128_000, output: 16_384)
+        } else if modelName.split(separator: "/").last?.lowercased() == "minimax-m4" {
+            addVision(to: &config, context: 1_000_000, output: 262_144)
+            config["reasoning"] = true
         } else if modelName.lowercased().contains("minimax") {
             config["limit"] = ["context": 1_000_000, "output": 16_384]
             config["attachment"] = true

@@ -133,6 +133,25 @@ final class OpenCodeAgentConfigurationAdapterTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: configURL), before)
     }
 
+    func testMiniMaxM4FallbackAndDiscoveredModelCapabilities() async throws {
+        let prefixedModel = AvailableModel(id: "minimax/MiniMax-M4", name: "minimax/MiniMax-M4", provider: "minimax", isDefault: false)
+        for (available, id) in [([], "MiniMax-M4"), ([prefixedModel], prefixedModel.name)] {
+            let configured = AgentConfigurationRequest(configuration: request(mode: .manual).configuration,
+                                                       mode: .manual, availableModels: available)
+            let preview = try await adapter.preview(configured)
+            let content = try XCTUnwrap(preview.rawConfigs.first?.content)
+            let root = try OpenCodeConfigEditor.parseObject(Data(content.utf8))
+            let providers = try XCTUnwrap(root["provider"] as? [String: Any])
+            let quotio = try XCTUnwrap(providers["quotio"] as? [String: Any])
+            let models = try XCTUnwrap(quotio["models"] as? [String: [String: Any]])
+            let model = try XCTUnwrap(models[id])
+            XCTAssertEqual(model["limit"] as? [String: Int], ["context": 1_000_000, "output": 262_144])
+            XCTAssertEqual(model["attachment"] as? Bool, true)
+            XCTAssertEqual(model["reasoning"] as? Bool, true)
+            XCTAssertEqual(model["modalities"] as? [String: [String]], ["input": ["text", "image"], "output": ["text"]])
+        }
+    }
+
     func testManualApplyProducesPreviewWithoutWriting() async throws {
         let original = Data("{\n  // user\n  \"theme\": \"dark\"\n}".utf8)
         try write(original)
