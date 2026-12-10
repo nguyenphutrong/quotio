@@ -86,6 +86,22 @@ service.
       <a href="https://proxy-seller.com/?partner=442060D973F44C90">Explore Proxy-Seller →</a>
     </td>
   </tr>
+  <tr>
+    <td width="180" align="center">
+      <a href="https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=quotio_github_sponsorship">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset=".github/assets/sponsors/byteful-dark.svg" />
+          <img src=".github/assets/sponsors/byteful-light.svg" alt="Byteful logo" width="160" />
+        </picture>
+      </a>
+    </td>
+    <td>
+      <a href="https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=quotio_github_sponsorship">Byteful</a> supplies ethical residential, mobile, ISP, and datacenter proxies, plus
+      scraping and AI automation tools. Use code <strong>QUOTIO10</strong>: 10% off residential proxies.
+      <br />
+      <a href="https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=quotio_github_sponsorship">Explore Byteful →</a>
+    </td>
+  </tr>
 </table>
 
 Interested in sponsoring Quotio? Contact
