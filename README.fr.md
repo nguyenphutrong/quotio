@@ -33,67 +33,9 @@ Quotio est une application macOS native pour gérer **CLIProxyAPI** - un serveur
 
 ## 🌟 Sponsors
 
-### Featured Sponsor
-
-<p align="center">
-  <a href="https://pateway.ai/?ch=wmw7uy">
-    <img
-      src=".github/assets/sponsors/patewayai.png"
-      alt="PatewayAI official model API relay service for Claude and GPT"
-      width="100%"
-    />
-  </a>
-</p>
-
-Thanks to [PatewayAI](https://pateway.ai/?ch=wmw7uy) for sponsoring this project!
-PatewayAI specializes in high-quality official model API relay services. It fully
-supports Claude and GPT series, with transparent billing and enterprise-grade services.
-Our Economy Mode offers discounts as low as 5% off!
-[Sign up via this link](https://pateway.ai/?ch=wmw7uy) to receive trial credits. You
-can also join occasional promotions to claim free credits. The two-way referral reward
-is up to $150.
-
 ### Standard Sponsors
 
 <table>
-  <tr>
-    <td width="180" align="center">
-      <a href="https://www.swiftproxy.net/?ref=quotio">
-        <img src=".github/assets/sponsors/swiftproxy.png" alt="Swiftproxy logo" width="160" />
-      </a>
-    </td>
-    <td>
-      Power your AI-powered workflows with
-      <a href="https://www.swiftproxy.net/?ref=quotio">Swiftproxy</a>, a residential
-      proxy provider offering rotating and static residential proxies for reliable web
-      access and data collection. Access 90M+ residential IPs across 220+ locations,
-      with HTTP(S), SOCKS5, and flexible rotating and sticky sessions. Try it for free
-      and get started with residential proxies from just $0.7/GB. Use code
-      <strong>PROXY90</strong> for an additional 10% off.
-      <br />
-      <a href="https://www.swiftproxy.net/?ref=quotio">Explore Swiftproxy →</a>
-    </td>
-  </tr>
-  <tr>
-    <td width="180" align="center">
-      <a href="https://88api.ai/sign-up?aff=OMpN">
-        <img src=".github/assets/sponsors/88api.jpg" alt="88API logo" width="160" />
-      </a>
-    </td>
-    <td>
-      <a href="https://88api.ai/sign-up?aff=OMpN">88API</a> is a Hong Kong-operated
-      multi-model AI API platform for developers, creators, and AI applications. It
-      provides a unified API for text, image, audio, and video models, supporting common
-      workflows such as AI coding, translation, content creation, voice generation, image
-      generation, and video generation. 88API can be added and switched directly in CC
-      Switch. It supports major international payment methods, can provide invoices, and
-      offers stable service for teams and individual developers. Users who register
-      through <a href="https://88api.ai/sign-up?aff=OMpN">this dedicated link</a> may
-      receive complimentary credits.
-      <br />
-      <a href="https://88api.ai/sign-up?aff=OMpN">Explore 88API →</a>
-    </td>
-  </tr>
   <tr>
     <td width="180" align="center">
       <a href="https://proxy-seller.com/?partner=442060D973F44C90">
@@ -113,16 +55,18 @@ is up to $150.
   </tr>
   <tr>
     <td width="180" align="center">
-      <a href="https://x6.ai">
-        <img src=".github/assets/sponsors/x6ai.png" alt="x6.ai logo" width="160" />
+      <a href="https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=quotio_github_sponsorship">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset=".github/assets/sponsors/byteful-dark.svg" />
+          <img src=".github/assets/sponsors/byteful-light.svg" alt="Byteful logo" width="160" />
+        </picture>
       </a>
     </td>
     <td>
-      <a href="https://x6.ai">x6.ai</a>: One API key for every major model. Official-key and proxy
-      channels, up to 90% off, free credits on sign-up. Pay with Alipay, Google Pay,
-      Apple Pay, Visa or Mastercard.
+      <a href="https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=quotio_github_sponsorship">Byteful</a> supplies ethical residential, mobile, ISP, and datacenter proxies, plus
+      scraping and AI automation tools. Use code <strong>QUOTIO10</strong>: 10% off residential proxies.
       <br />
-      <a href="https://x6.ai">Explore x6.ai →</a>
+      <a href="https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=quotio_github_sponsorship">Explore Byteful →</a>
     </td>
   </tr>
 </table>
