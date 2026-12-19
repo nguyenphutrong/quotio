@@ -19880,6 +19880,14 @@
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@" } }
       }
     },
+    "quota.metric.argonWeekly" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Argon Weekly" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Argon hebdomadaire" } },
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Argon hàng tuần" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Argon 每周" } }
+      }
+    },
     "quota.metric.credits" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Credits" } },
