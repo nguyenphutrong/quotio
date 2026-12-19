@@ -125,7 +125,8 @@ struct SwitchAccountSheet: View {
             
             // Progress steps
             VStack(alignment: .leading, spacing: 8) {
-                if progress == .awaitingBrowserSignIn || progress == .verifyingAccount {
+                if progress == .preparingCLI || progress == .awaitingBrowserSignIn || progress == .verifyingAccount {
+                    progressStep(.preparingCLI, current: progress)
                     progressStep(.awaitingBrowserSignIn, current: progress)
                     progressStep(.verifyingAccount, current: progress)
                 } else {
@@ -168,8 +169,9 @@ struct SwitchAccountSheet: View {
         case .creatingBackup: return 1
         case .injectingToken: return 2
         case .restartingIDE: return 3
-        case .awaitingBrowserSignIn: return 0
-        case .verifyingAccount: return 1
+        case .preparingCLI: return 0
+        case .awaitingBrowserSignIn: return 1
+        case .verifyingAccount: return 2
         }
     }
     
@@ -179,6 +181,7 @@ struct SwitchAccountSheet: View {
         case .creatingBackup: return "antigravity.switch.progress.backup".localized()
         case .injectingToken: return "antigravity.switch.progress.injecting".localized()
         case .restartingIDE: return "antigravity.switch.progress.restarting".localized()
+        case .preparingCLI: return "antigravity.switch.cliPreparing".localized()
         case .awaitingBrowserSignIn: return "oauth.completeBrowser".localized()
         case .verifyingAccount: return "antigravity.switch.cliVerifying".localized()
         }
@@ -241,7 +244,7 @@ struct SwitchAccountSheet: View {
             }
             
         case .switching(let progress):
-            if progress == .awaitingBrowserSignIn {
+            if progress == .preparingCLI || progress == .awaitingBrowserSignIn {
                 Button("action.cancel".localized()) {
                     viewModel.cancel()
                     onDismiss()

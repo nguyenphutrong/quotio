@@ -71,6 +71,134 @@ final class AntigravitySwitchInfrastructureTests: XCTestCase {
         XCTAssertNil(snapshot.activeAccount)
     }
 
+    func testColdSwitchChecksCLIStatusBeforeLogin() async throws {
+        let script = try makeCLIScript("""
+            root="$(dirname "$0")"
+            if [ "$2" = "--status" ]; then
+              touch "$root/checked"
+              if [ -f "$root/switched" ]; then
+                echo 'Signed in as person@example.com (Google OAuth).'
+              else
+                echo 'Signed in as old@example.com (Google OAuth).'
+              fi
+            else
+              test -f "$root/checked" || exit 5
+              touch "$root/switched"
+            fi
+            """)
+        defer { try? FileManager.default.removeItem(at: script.deletingLastPathComponent()) }
+        let switcher = AntigravityAccountSwitcher(
+            logger: RecordingAntigravityLogger(),
+            cli: AntigravityCLI(executable: script),
+            browserSignIn: { true }
+        )
+
+        await switcher.switchAccount(email: "person@example.com", authDirectory: "/nonexistent", restartIDE: true)
+
+        let snapshot = await switcher.snapshot()
+        XCTAssertEqual(snapshot.state, .success(accountID: "person@example.com"))
+        XCTAssertEqual(snapshot.activeAccount?.email, "person@example.com")
+    }
+
+    func testSwitchWaitsForStartupStatusAndDoesNotRunConcurrentStatusDuringLogin() async throws {
+        let script = try makeCLIScript("""
+            root="$(dirname "$0")"
+            if [ "$2" = "--status" ]; then
+              if [ -f "$root/login-running" ] || [ -f "$root/status-running" ]; then
+                touch "$root/overlap"
+                exit 6
+              fi
+              touch "$root/status-running"
+              sleep 0.4
+              rm "$root/status-running"
+              if [ -f "$root/switched" ]; then
+                echo 'Signed in as person@example.com (Google OAuth).'
+              else
+                echo 'Signed in as old@example.com (Google OAuth).'
+              fi
+            else
+              if [ -f "$root/status-running" ]; then
+                touch "$root/overlap"
+                exit 8
+              fi
+              touch "$root/login-running"
+              sleep 0.4
+              touch "$root/switched"
+              rm "$root/login-running"
+            fi
+            """)
+        let directory = script.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let switcher = AntigravityAccountSwitcher(
+            logger: RecordingAntigravityLogger(),
+            cli: AntigravityCLI(executable: script),
+            browserSignIn: { true }
+        )
+        let startup = Task { await switcher.detectActiveAccount() }
+        try await waitForFixture(directory.appendingPathComponent("status-running"))
+        let operation = Task {
+            await switcher.switchAccount(email: "person@example.com", authDirectory: "/nonexistent", restartIDE: true)
+        }
+        try await waitForFixture(directory.appendingPathComponent("login-running"))
+        _ = await switcher.detectActiveAccount()
+        await operation.value
+        _ = await startup.value
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("overlap").path))
+
+        let snapshot = await switcher.snapshot()
+        XCTAssertEqual(snapshot.state, .success(accountID: "person@example.com"))
+        XCTAssertEqual(snapshot.activeAccount?.email, "person@example.com")
+    }
+
+    func testCLINetworkFailureIsReportedWithoutUntrustedOutput() async throws {
+        let script = try makeCLIScript("""
+            if [ "$2" = "--status" ]; then
+              echo 'Signed in as old@example.com (Google OAuth).'
+            else
+              echo 'Error: Post https://example.invalid/path?state=private-fixture: EOF' >&2
+              exit 1
+            fi
+            """)
+        defer { try? FileManager.default.removeItem(at: script.deletingLastPathComponent()) }
+        let switcher = AntigravityAccountSwitcher(
+            logger: RecordingAntigravityLogger(),
+            cli: AntigravityCLI(executable: script),
+            browserSignIn: { true }
+        )
+
+        await switcher.switchAccount(email: "person@example.com", authDirectory: "/nonexistent", restartIDE: true)
+
+        let snapshot = await switcher.snapshot()
+        XCTAssertEqual(snapshot.state, .failed(.cliNetworkFailed))
+        XCTAssertEqual(snapshot.activeAccount?.email, "old@example.com")
+    }
+
+    func testCLIFailureClassification() {
+        XCTAssertEqual(AntigravityCLIFailureReason.classify("access_denied"), .authorizationDenied)
+        XCTAssertEqual(AntigravityCLIFailureReason.classify("keychain access failed"), .credentialStorage)
+        XCTAssertEqual(AntigravityCLIFailureReason.classify("TLS handshake: EOF"), .network)
+        XCTAssertEqual(AntigravityCLIFailureReason.classify("unexpected error"), .other)
+    }
+
+    private func waitForFixture(_ url: URL) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(5))
+        while !FileManager.default.fileExists(atPath: url.path) {
+            if clock.now >= deadline { throw CocoaError(.fileReadUnknown) }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    private func makeCLIScript(_ body: String) throws -> URL {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let script = directory.appendingPathComponent("agy")
+        try Data(("#!/bin/sh\n" + body + "\n").utf8).write(to: script)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+        return script
+    }
+
     private func makeCLI(status: String) throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

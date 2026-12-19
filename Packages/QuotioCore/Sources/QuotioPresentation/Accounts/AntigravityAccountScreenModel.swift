@@ -96,6 +96,14 @@ public extension AntigravitySwitchFailure {
             "antigravity.switch.cliNotInstalled".localizedStatic()
         case .cliLoginFailed:
             "antigravity.switch.cliLoginFailed".localizedStatic()
+        case .cliAuthorizationDenied:
+            "antigravity.switch.cliAuthorizationDenied".localizedStatic()
+        case .cliNetworkFailed:
+            "antigravity.switch.cliNetworkFailed".localizedStatic()
+        case .cliCredentialStorageFailed:
+            "antigravity.switch.cliCredentialStorageFailed".localizedStatic()
+        case .cliCommandFailed(let exitCode):
+            String(format: "antigravity.switch.cliCommandFailed".localizedStatic(), exitCode)
         case .cliLoginTimedOut:
             "antigravity.switch.cliLoginTimedOut".localizedStatic()
         case .cliAccountVerificationFailed:

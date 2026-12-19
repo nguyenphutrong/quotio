@@ -56,6 +56,7 @@ public enum AntigravitySwitchProgress: String, CaseIterable, Equatable, Sendable
     case creatingBackup
     case injectingToken
     case restartingIDE
+    case preparingCLI
     case awaitingBrowserSignIn
     case verifyingAccount
 }
@@ -69,6 +70,10 @@ public enum AntigravitySwitchFailure: Equatable, Sendable {
     case ideRestartFailed
     case cliNotInstalled
     case cliLoginFailed
+    case cliAuthorizationDenied
+    case cliNetworkFailed
+    case cliCredentialStorageFailed
+    case cliCommandFailed(exitCode: Int32)
     case cliLoginTimedOut
     case cliAccountVerificationFailed
     case cliAccountMismatch
