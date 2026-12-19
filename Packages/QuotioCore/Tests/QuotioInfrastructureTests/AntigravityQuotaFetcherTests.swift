@@ -32,7 +32,7 @@ final class AntigravityQuotaFetcherTests: XCTestCase {
     XCTAssertEqual(json["expires_in"] as? Int, 3600)
   }
 
-  func testProviderAndAccountScopesMapSummaryAndSubscriptionUsingLegacyRequests() async throws {
+  func testProviderAndAccountScopesMapSummaryWithHubUserAgent() async throws {
     let credentials = StubAntigravityCredentials(values: [
       .init(accountKey: "first@example.com", accessToken: "first", origin: .native),
       .init(accountKey: "second@example.com", accessToken: "second", origin: .native),
@@ -72,8 +72,20 @@ final class AntigravityQuotaFetcherTests: XCTestCase {
     XCTAssertTrue(requests.allSatisfy { $0.httpMethod == "POST" })
     XCTAssertTrue(
       requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer second" })
+    let summaryRequests = requests.filter {
+      $0.url?.lastPathComponent == "v1internal:retrieveUserQuotaSummary"
+    }
+    XCTAssertEqual(summaryRequests.count, 2)
     XCTAssertTrue(
-      requests.allSatisfy {
+      summaryRequests.allSatisfy {
+        $0.value(forHTTPHeaderField: "User-Agent") == "antigravity/hub/2.23.0 darwin/arm64"
+      })
+    let subscriptionRequests = requests.filter {
+      $0.url?.lastPathComponent == "v1internal:loadCodeAssist"
+    }
+    XCTAssertEqual(subscriptionRequests.count, 2)
+    XCTAssertTrue(
+      subscriptionRequests.allSatisfy {
         $0.value(forHTTPHeaderField: "User-Agent") == "antigravity/1.11.3 Darwin/arm64"
       })
     let subscriptionBody = try XCTUnwrap(
@@ -106,6 +118,16 @@ final class AntigravityQuotaFetcherTests: XCTestCase {
       $0.url?.lastPathComponent == "v1internal:fetchAvailableModels"
     }
     XCTAssertEqual(modelRequests.count, 1)
+    XCTAssertEqual(
+      modelRequests.first?.value(forHTTPHeaderField: "User-Agent"),
+      "antigravity/1.11.3 Darwin/arm64")
+    let summaryRequests = await session.requests().filter {
+      $0.url?.lastPathComponent == "v1internal:retrieveUserQuotaSummary"
+    }
+    XCTAssertEqual(summaryRequests.count, 1)
+    XCTAssertEqual(
+      summaryRequests.first?.value(forHTTPHeaderField: "User-Agent"),
+      "antigravity/hub/2.23.0 darwin/arm64")
   }
 
   func testFallbackRetriesTransientModelFailureThreeTimes() async throws {

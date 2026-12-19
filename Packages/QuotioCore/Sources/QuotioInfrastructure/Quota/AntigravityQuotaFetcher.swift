@@ -129,6 +129,7 @@ public actor AntigravityQuotaFetcher: QuotaFetching {
     "1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com"
   private static let clientSecret = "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"
   private static let userAgent = "antigravity/1.11.3 Darwin/arm64"
+  private static let summaryUserAgent = "antigravity/hub/2.23.0 darwin/arm64"
 
   public init(
     localCredentials: any AntigravityCredentialReading = LocalAntigravityCredentialStore(),
@@ -299,6 +300,8 @@ public actor AntigravityQuotaFetcher: QuotaFetching {
     let payloads: [[String: Any]] = project.map { [["project": $0], [:]] } ?? [[:]]
     for payload in payloads {
       var request = cloudRequest(url: summaryURL, token: token)
+      // The summary endpoint returns different quota groups based on client identity.
+      request.setValue(Self.summaryUserAgent, forHTTPHeaderField: "User-Agent")
       request.httpBody = try? JSONSerialization.data(withJSONObject: payload)
       guard let (data, response) = try? await session.data(for: request),
         let http = response as? HTTPURLResponse, 200...299 ~= http.statusCode,
