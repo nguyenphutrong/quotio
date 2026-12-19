@@ -95,6 +95,81 @@ final class AntigravityQuotaFetcherTests: XCTestCase {
     XCTAssertEqual((object["metadata"] as? [String: String])?["ideType"], "ANTIGRAVITY")
   }
 
+  func testSummaryKeepsArgonWeeklySeparateFromGeminiWeekly() throws {
+    for (thirdPartyName, argonName, argonBucketID) in [
+      ("Third-party", "Argon", "gemini-argon-weekly"),
+      ("Claude and GPT models", "Gemini 4 Argon", "gemini-argon-wtu-weekly"),
+    ] {
+      let data = Data(
+        """
+        {"groups":[
+          {"displayName":"\(argonName)","buckets":[
+            {"bucketId":"\(argonBucketID)","remainingFraction":0.125,"resetTime":"2026-11-02T00:00:00Z"}
+          ]},
+          {"displayName":"Gemini Models","buckets":[
+            {"bucketId":"gemini-5h","remainingFraction":0.25},
+            {"bucketId":"gemini-weekly","remainingFraction":0.5,"resetTime":"2026-11-01T00:00:00Z"}
+          ]},
+          {"displayName":"\(thirdPartyName)","buckets":[
+            {"bucketId":"3p-5h","remainingFraction":0.75},
+            {"bucketId":"3p-weekly","remainingFraction":0.0}
+          ]}
+        ]}
+        """.utf8)
+      let metrics = try XCTUnwrap(AntigravityQuotaFetcher.parseSummary(data))
+
+      XCTAssertEqual(
+        metrics.map(\.name),
+        [
+          "antigravity-gemini-session", "antigravity-gemini-weekly",
+          "antigravity-claude-gpt-session", "antigravity-claude-gpt-weekly",
+          "antigravity-gemini-argon-weekly",
+        ])
+      XCTAssertEqual(metrics.map(\.percentage), [25, 50, 75, 0, 12.5])
+      XCTAssertEqual(
+        metrics.first { $0.name == "antigravity-gemini-weekly" }?.resetTime,
+        "2026-11-01T00:00:00Z")
+      XCTAssertEqual(
+        metrics.first { $0.name == "antigravity-gemini-argon-weekly" }?.resetTime,
+        "2026-11-02T00:00:00Z")
+    }
+  }
+
+  func testProviderScopeKeepsAccountSummariesSeparate() async throws {
+    let credentials = StubAntigravityCredentials(values: [
+      .init(accountKey: "first@example.com", accessToken: "first", origin: .native),
+      .init(accountKey: "second@example.com", accessToken: "second", origin: .native),
+    ])
+    let session = AntigravitySession { request in
+      guard request.url?.lastPathComponent == "v1internal:retrieveUserQuotaSummary",
+        request.value(forHTTPHeaderField: "User-Agent") == "antigravity/hub/2.23.0 darwin/arm64"
+      else { return ("{}", 404) }
+
+      let remaining: Double
+      switch request.value(forHTTPHeaderField: "Authorization") {
+      case "Bearer first": remaining = 0.25
+      case "Bearer second": remaining = 0.75
+      default: return ("{}", 401)
+      }
+      return (
+        """
+        {"groups":[{"displayName":"Gemini Models","buckets":[
+          {"bucketId":"gemini-weekly","remainingFraction":\(remaining)}
+        ]}]}
+        """,
+        200
+      )
+    }
+    let fetcher = AntigravityQuotaFetcher(
+      localCredentials: credentials, credentialWriter: NoopAntigravityWriter(), session: session)
+
+    let output = try await fetcher.fetch(.init(provider: .antigravity, mode: .monitor))
+
+    XCTAssertEqual(Set(output.quotas.keys), ["first@example.com", "second@example.com"])
+    XCTAssertEqual(output.quotas["first@example.com"]?.models.first?.percentage, 25)
+    XCTAssertEqual(output.quotas["second@example.com"]?.models.first?.percentage, 75)
+  }
+
   func testFallbackMapsForbiddenWithoutRetrying() async throws {
     let credentials = StubAntigravityCredentials(values: [
       .init(accountKey: "account", accessToken: "token", origin: .native)

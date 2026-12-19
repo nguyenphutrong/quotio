@@ -439,7 +439,7 @@ public actor AntigravityQuotaFetcher: QuotaFetching {
     }
     let order = [
       "antigravity-gemini-session", "antigravity-gemini-weekly", "antigravity-claude-gpt-session",
-      "antigravity-claude-gpt-weekly",
+      "antigravity-claude-gpt-weekly", "antigravity-gemini-argon-weekly",
     ]
     var seen = Set<String>()
     return metrics.filter { seen.insert($0.name).inserted }.sorted {
@@ -472,8 +472,14 @@ public actor AntigravityQuotaFetcher: QuotaFetching {
   }
   private nonisolated static func groupID(_ value: String) -> String? {
     let value = value.lowercased()
-    return value.contains("gemini")
-      ? "gemini" : (value.contains("claude") || value.contains("gpt")) ? "claude-gpt" : nil
+    if value == "argon" || (value.contains("gemini") && value.contains("argon")) {
+      return "gemini-argon"
+    }
+    if value.contains("gemini") { return "gemini" }
+    if value == "third-party" || value.contains("claude") || value.contains("gpt") {
+      return "claude-gpt"
+    }
+    return nil
   }
   private nonisolated static func period(_ value: String) -> String? {
     let value = value.lowercased()
