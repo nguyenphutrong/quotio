@@ -4,12 +4,95 @@ import XCTest
 @testable import QuotioInfrastructure
 
 final class AntigravitySwitchInfrastructureTests: XCTestCase {
+    func testVersionTwoUsesBrowserSignIn() {
+        XCTAssertTrue(AntigravityVersionDetection.usesBrowserSignIn("2.42.0"))
+        XCTAssertTrue(AntigravityVersionDetection.usesBrowserSignIn("2"))
+        XCTAssertFalse(AntigravityVersionDetection.usesBrowserSignIn("1.16.5"))
+    }
+
+    func testBrowserSignInVerifiesSelectedAccountWithoutProxyAuthFile() async throws {
+        let script = try makeCLI(status: "Signed in as PERSON@example.com (Google OAuth).")
+        defer { try? FileManager.default.removeItem(at: script.deletingLastPathComponent()) }
+        let switcher = AntigravityAccountSwitcher(
+            logger: RecordingAntigravityLogger(),
+            cli: AntigravityCLI(executable: script),
+            browserSignIn: { true }
+        )
+
+        await switcher.switchAccount(email: "person@example.com", authDirectory: "/nonexistent", restartIDE: true)
+
+        let snapshot = await switcher.snapshot()
+        XCTAssertEqual(snapshot.state, .success(accountID: "person@example.com"))
+        XCTAssertTrue(snapshot.activeAccount?.matches(email: "person@example.com") == true)
+    }
+
+    func testBrowserSignInRejectsWrongAccountAndReportsActualAccount() async throws {
+        let script = try makeCLI(status: "Signed in as other@example.com (Google OAuth).")
+        defer { try? FileManager.default.removeItem(at: script.deletingLastPathComponent()) }
+        let switcher = AntigravityAccountSwitcher(
+            logger: RecordingAntigravityLogger(),
+            cli: AntigravityCLI(executable: script),
+            browserSignIn: { true }
+        )
+
+        await switcher.switchAccount(email: "person@example.com", authDirectory: "/nonexistent", restartIDE: true)
+
+        let snapshot = await switcher.snapshot()
+        XCTAssertEqual(snapshot.state, .failed(.cliAccountMismatch))
+        XCTAssertEqual(snapshot.activeAccount?.email, "other@example.com")
+    }
+
+    func testBrowserSignInDoesNotFallBackWhenCLIIsMissing() async {
+        let switcher = AntigravityAccountSwitcher(
+            logger: RecordingAntigravityLogger(),
+            cli: AntigravityCLI(executable: nil),
+            browserSignIn: { true }
+        )
+
+        await switcher.switchAccount(email: "person@example.com", authDirectory: "/nonexistent", restartIDE: false)
+
+        let snapshot = await switcher.snapshot()
+        XCTAssertEqual(snapshot.state, .failed(.cliNotInstalled))
+    }
+
+    func testBrowserSignInDoesNotClaimSuccessWithoutVerifiableAccount() async throws {
+        let script = try makeCLI(status: "Not signed in.")
+        defer { try? FileManager.default.removeItem(at: script.deletingLastPathComponent()) }
+        let switcher = AntigravityAccountSwitcher(
+            logger: RecordingAntigravityLogger(),
+            cli: AntigravityCLI(executable: script),
+            browserSignIn: { true }
+        )
+
+        await switcher.switchAccount(email: "person@example.com", authDirectory: "/nonexistent", restartIDE: true)
+
+        let snapshot = await switcher.snapshot()
+        XCTAssertEqual(snapshot.state, .failed(.cliAccountVerificationFailed))
+        XCTAssertNil(snapshot.activeAccount)
+    }
+
+    private func makeCLI(status: String) throws -> URL {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let script = directory.appendingPathComponent("agy")
+        let source = """
+            #!/bin/sh
+            if [ "$2" = "--status" ]; then
+              printf '%s\\n' '\(status)'
+            fi
+            """
+        try Data(source.utf8).write(to: script)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+        return script
+    }
+
     func testMissingAuthFilePublishesSemanticFailure() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let switcher = AntigravityAccountSwitcher(logger: RecordingAntigravityLogger())
+        let switcher = AntigravityAccountSwitcher(logger: RecordingAntigravityLogger(), browserSignIn: { false })
 
         await switcher.switchAccount(
             email: "person@example.com",
@@ -31,7 +114,7 @@ final class AntigravitySwitchInfrastructureTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let authFile = directory.appendingPathComponent("antigravity-person.json")
         try Data("not-json".utf8).write(to: authFile)
-        let switcher = AntigravityAccountSwitcher(logger: RecordingAntigravityLogger())
+        let switcher = AntigravityAccountSwitcher(logger: RecordingAntigravityLogger(), browserSignIn: { false })
 
         await switcher.switchAccount(authFilePath: authFile.path, restartIDE: false)
 

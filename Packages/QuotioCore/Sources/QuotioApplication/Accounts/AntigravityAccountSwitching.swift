@@ -4,6 +4,7 @@ public protocol AntigravityAccountSwitching: Sendable {
     func snapshots() async -> AsyncStream<AntigravitySwitchSnapshot>
     func snapshot() async -> AntigravitySwitchSnapshot
     func isAvailable() async -> Bool
+    func usesBrowserSignIn() async -> Bool
     func isIDERunning() async -> Bool
     func detectActiveAccount() async -> AntigravityActiveAccount?
     func switchAccount(authFilePath: String, restartIDE: Bool) async
@@ -12,6 +13,8 @@ public protocol AntigravityAccountSwitching: Sendable {
 }
 
 public extension AntigravityAccountSwitching {
+    func usesBrowserSignIn() async -> Bool { false }
+
     func switchAccount(authFilePath: String) async {
         await switchAccount(authFilePath: authFilePath, restartIDE: true)
     }

@@ -29,6 +29,9 @@ actor AntigravityAccountSwitcher: AntigravityAccountSwitching {
     private let process = AntigravityIDEProcess()
     private let quota = AntigravityQuotaFetcher()
     private let credentialStore = LocalAntigravityCredentialStore()
+    private let cli: AntigravityCLI
+    private let browserSignIn: @Sendable () async -> Bool
+    private var cliLoginTask: Task<Void, Error>?
     private let logger: any ApplicationLogging
     private let machineIdentitySync: @Sendable (String) async throws -> Void
     private let now: @Sendable () -> Date
@@ -39,12 +42,19 @@ actor AntigravityAccountSwitcher: AntigravityAccountSwitching {
     init(
         logger: any ApplicationLogging,
         now: @escaping @Sendable () -> Date = Date.init,
-        machineIdentitySync: (@Sendable (String) async throws -> Void)? = nil
+        machineIdentitySync: (@Sendable (String) async throws -> Void)? = nil,
+        cli: AntigravityCLI = AntigravityCLI(),
+        browserSignIn: (@Sendable () async -> Bool)? = nil
     ) {
         let database = AntigravitySwitchDatabase()
         let devices = AntigravityDeviceStore()
         self.database = database
         self.logger = logger
+        self.cli = cli
+        self.browserSignIn = browserSignIn ?? {
+            guard let version = await AntigravityVersionDetection.detectVersion() else { return false }
+            return AntigravityVersionDetection.usesBrowserSignIn(version.shortVersion)
+        }
         self.machineIdentitySync = machineIdentitySync ?? { email in
             let profile = await devices.loadOrCreate(email: email)
             try await devices.writeToIDE(profile)
@@ -66,26 +76,39 @@ actor AntigravityAccountSwitcher: AntigravityAccountSwitching {
 
     func snapshot() -> AntigravitySwitchSnapshot { current }
 
-    func isAvailable() async -> Bool { await database.exists() }
+    func usesBrowserSignIn() async -> Bool { await browserSignIn() }
+
+    func isAvailable() async -> Bool {
+        if await usesBrowserSignIn() { return cli.isAvailable }
+        return await database.exists()
+    }
 
     func isIDERunning() async -> Bool { await process.isRunning() }
 
     func detectActiveAccount() async -> AntigravityActiveAccount? {
-        let active = try? await database.activeEmail().map {
-            AntigravityActiveAccount(email: $0, detectedAt: now())
+        let email: String?
+        if await usesBrowserSignIn() {
+            email = try? await cli.activeEmail()
+        } else {
+            email = try? await database.activeEmail()
         }
-        current.activeAccount = active ?? nil
+        current.activeAccount = email.map { AntigravityActiveAccount(email: $0, detectedAt: now()) }
         publish()
         return current.activeAccount
     }
 
     func cancelSwitch() {
+        cliLoginTask?.cancel()
         operationID = nil
         current.state = .idle
         publish()
     }
 
     func switchAccount(email: String, authDirectory: String, restartIDE: Bool) async {
+        if await usesBrowserSignIn() {
+            await switchUsingCLI(email: email)
+            return
+        }
         let expanded = NSString(string: authDirectory).expandingTildeInPath
         let credentials = await LocalAntigravityCredentialStore(authDirectory: expanded).credentials()
         let credentialPath = credentials.first(where: {
@@ -102,6 +125,10 @@ actor AntigravityAccountSwitcher: AntigravityAccountSwitching {
     }
 
     func switchAccount(authFilePath: String, restartIDE: Bool) async {
+        if await usesBrowserSignIn() {
+            fail(.cliEmailRequired)
+            return
+        }
         let id = UUID()
         operationID = id
         let path = NSString(string: authFilePath).expandingTildeInPath
@@ -179,6 +206,55 @@ actor AntigravityAccountSwitcher: AntigravityAccountSwitching {
                 operationID = nil
                 fail(pendingFailure)
             }
+        }
+    }
+
+    private func switchUsingCLI(email: String) async {
+        guard operationID == nil, cliLoginTask == nil else { return }
+        guard cli.isAvailable else {
+            fail(.cliNotInstalled)
+            return
+        }
+
+        let id = UUID()
+        operationID = id
+        update(.switching(progress: .awaitingBrowserSignIn))
+        let login = Task { [cli] in try await cli.login() }
+        cliLoginTask = login
+        defer {
+            cliLoginTask = nil
+            if operationID == id { operationID = nil }
+        }
+
+        var loginFailure: AntigravitySwitchFailure?
+        do {
+            try await login.value
+        } catch AntigravityCLIError.timedOut {
+            loginFailure = .cliLoginTimedOut
+        } catch is CancellationError {
+            if operationID == id { cancelSwitch() }
+            return
+        } catch {
+            loginFailure = .cliLoginFailed
+        }
+
+        guard operationID == id else { return }
+        update(.switching(progress: .verifyingAccount))
+        let actualEmail = try? await cli.activeEmail()
+        guard operationID == id else { return }
+        current.activeAccount = actualEmail.map {
+            AntigravityActiveAccount(email: $0, detectedAt: now())
+        }
+        if let loginFailure {
+            fail(loginFailure)
+        } else if let active = current.activeAccount {
+            if active.matches(email: email) {
+                update(.success(accountID: email))
+            } else {
+                fail(.cliAccountMismatch)
+            }
+        } else {
+            fail(.cliAccountVerificationFailed)
         }
     }
 

@@ -7,6 +7,7 @@ import QuotioDomain
 public final class AntigravityAccountScreenModel {
     public private(set) var snapshot = AntigravitySwitchSnapshot()
     public private(set) var isIDERunning = false
+    public private(set) var usesBrowserSignIn = false
 
     @ObservationIgnored private let switcher: any AntigravityAccountSwitching
     @ObservationIgnored private var observationTask: Task<Void, Never>?
@@ -34,11 +35,13 @@ public final class AntigravityAccountScreenModel {
     func detectActiveAccount() async {
         async let activeAccount = switcher.detectActiveAccount()
         async let running = switcher.isIDERunning()
+        usesBrowserSignIn = await switcher.usesBrowserSignIn()
         _ = await activeAccount
         isIDERunning = await running
     }
 
     func refreshIDERunningState() async {
+        usesBrowserSignIn = await switcher.usesBrowserSignIn()
         isIDERunning = await switcher.isIDERunning()
     }
 
@@ -55,6 +58,16 @@ public final class AntigravityAccountScreenModel {
         }
     }
 
+    public func clearCompletedSwitch() async {
+        switch snapshot.state {
+        case .success, .failed:
+            await switcher.cancelSwitch()
+            snapshot = await switcher.snapshot()
+        default:
+            break
+        }
+    }
+
     func cancel() {
         Task { await switcher.cancelSwitch() }
     }
@@ -64,8 +77,8 @@ public final class AntigravityAccountScreenModel {
     }
 }
 
-extension AntigravitySwitchFailure {
-    var displayMessage: String {
+public extension AntigravitySwitchFailure {
+    @MainActor var displayMessage: String {
         switch self {
         case .authFileNotFound(let accountEmail):
             "Auth file not found for \(accountEmail)"
@@ -79,6 +92,18 @@ extension AntigravitySwitchFailure {
             "Failed to update the Antigravity credential"
         case .ideRestartFailed:
             "Failed to restart Antigravity IDE"
+        case .cliNotInstalled:
+            "antigravity.switch.cliNotInstalled".localizedStatic()
+        case .cliLoginFailed:
+            "antigravity.switch.cliLoginFailed".localizedStatic()
+        case .cliLoginTimedOut:
+            "antigravity.switch.cliLoginTimedOut".localizedStatic()
+        case .cliAccountVerificationFailed:
+            "antigravity.switch.cliVerificationFailed".localizedStatic()
+        case .cliAccountMismatch:
+            "antigravity.switch.cliAccountMismatch".localizedStatic()
+        case .cliEmailRequired:
+            "antigravity.switch.cliEmailRequired".localizedStatic()
         }
     }
 }
