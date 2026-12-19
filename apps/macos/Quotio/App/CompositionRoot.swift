@@ -706,13 +706,24 @@ private final class ProductionAppRuntimeServices: AppRuntimeServices {
                 copyText: { [pasteboard] value in
                     pasteboard.copy(value)
                 },
-                switchAntigravityAccount: { [antigravityAccountScreenModel] email in
+                switchAntigravityAccount: { [antigravityAccountScreenModel, weak statusBarManager] email in
+                    statusBarManager?.closeMenu()
                     await antigravityAccountScreenModel.switchAccount(email: email)
+                    if case .failed(let failure) = antigravityAccountScreenModel.snapshot.state {
+                        AntigravitySwitchConfirmationPresenter.showFailure(failure.displayMessage)
+                    }
+                    await antigravityAccountScreenModel.clearCompletedSwitch()
                 },
                 isAntigravityIDERunning: { [antigravityAccountScreenModel] in
                     antigravityAccountScreenModel.isIDERunning
                 },
-                confirmAntigravitySwitch: AntigravitySwitchConfirmationPresenter.confirm,
+                confirmAntigravitySwitch: { [antigravityAccountScreenModel] email, isIDERunning in
+                    AntigravitySwitchConfirmationPresenter.confirm(
+                        email: email,
+                        isIDERunning: isIDERunning,
+                        usesBrowserSignIn: antigravityAccountScreenModel.usesBrowserSignIn
+                    )
+                },
                 selectProvider: { [menuBarSettings] provider in
                     menuBarSettings.selectProvider(provider)
                 },

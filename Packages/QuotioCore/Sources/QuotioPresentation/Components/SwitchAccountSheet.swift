@@ -42,6 +42,10 @@ struct SwitchAccountSheet: View {
         .task {
             await viewModel.refreshIDERunningState()
         }
+        .interactiveDismissDisabled({
+            if case .switching = switchState { return true }
+            return false
+        }())
     }
     
     // MARK: - Header
@@ -90,7 +94,11 @@ struct SwitchAccountSheet: View {
             Text("antigravity.switch.confirm".localized())
                 .font(.body)
             
-            if viewModel.isIDERunning {
+            if viewModel.usesBrowserSignIn {
+                Text("antigravity.switch.cliConfirm".localized())
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else if viewModel.isIDERunning {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
@@ -117,10 +125,16 @@ struct SwitchAccountSheet: View {
             
             // Progress steps
             VStack(alignment: .leading, spacing: 8) {
-                progressStep(.closingIDE, current: progress)
-                progressStep(.creatingBackup, current: progress)
-                progressStep(.injectingToken, current: progress)
-                progressStep(.restartingIDE, current: progress)
+                if progress == .preparingCLI || progress == .awaitingBrowserSignIn || progress == .verifyingAccount {
+                    progressStep(.preparingCLI, current: progress)
+                    progressStep(.awaitingBrowserSignIn, current: progress)
+                    progressStep(.verifyingAccount, current: progress)
+                } else {
+                    progressStep(.closingIDE, current: progress)
+                    progressStep(.creatingBackup, current: progress)
+                    progressStep(.injectingToken, current: progress)
+                    progressStep(.restartingIDE, current: progress)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -155,6 +169,9 @@ struct SwitchAccountSheet: View {
         case .creatingBackup: return 1
         case .injectingToken: return 2
         case .restartingIDE: return 3
+        case .preparingCLI: return 0
+        case .awaitingBrowserSignIn: return 1
+        case .verifyingAccount: return 2
         }
     }
     
@@ -164,6 +181,9 @@ struct SwitchAccountSheet: View {
         case .creatingBackup: return "antigravity.switch.progress.backup".localized()
         case .injectingToken: return "antigravity.switch.progress.injecting".localized()
         case .restartingIDE: return "antigravity.switch.progress.restarting".localized()
+        case .preparingCLI: return "antigravity.switch.cliPreparing".localized()
+        case .awaitingBrowserSignIn: return "oauth.completeBrowser".localized()
+        case .verifyingAccount: return "antigravity.switch.cliVerifying".localized()
         }
     }
     
@@ -223,9 +243,14 @@ struct SwitchAccountSheet: View {
                 .buttonStyle(.borderedProminent)
             }
             
-        case .switching:
-            // No buttons during switch
-            EmptyView()
+        case .switching(let progress):
+            if progress == .preparingCLI || progress == .awaitingBrowserSignIn {
+                Button("action.cancel".localized()) {
+                    viewModel.cancel()
+                    onDismiss()
+                }
+                .buttonStyle(.bordered)
+            }
             
         case .success:
             Button("action.done".localized()) {

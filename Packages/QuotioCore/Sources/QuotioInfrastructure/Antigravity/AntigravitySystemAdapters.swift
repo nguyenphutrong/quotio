@@ -28,6 +28,10 @@ enum AntigravityVersionDetection {
         return nil
     }
 
+    static func usesBrowserSignIn(_ version: String) -> Bool {
+        (components(version).first ?? 0) >= 2
+    }
+
     static func components(_ version: String) -> [Int] {
         var result = version.split(separator: ".").map { Int($0) ?? 0 }
         while result.count < threshold.count { result.append(0) }
