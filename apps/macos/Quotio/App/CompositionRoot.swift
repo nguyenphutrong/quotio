@@ -252,7 +252,8 @@ enum CompositionRoot {
             coordinator: QuotaRefreshCoordinator(
                 registry: registry,
                 snapshots: PersistentQuotaSnapshotStore(),
-                clock: SystemDateProvider()
+                clock: SystemDateProvider(),
+                antigravityTokenUsageReader: LocalAntigravityTokenUsageReader()
             )
         )
         let dashboardScreenModel = DashboardScreenModel(

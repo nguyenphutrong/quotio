@@ -46,6 +46,31 @@ final class QuotaRefreshCoordinatorTests: XCTestCase {
         XCTAssertEqual(saved.last?.snapshot.quotas[.codex], ["same@example.com": fresh])
     }
 
+    func testAntigravityLocalTokenUsageStaysSeparateFromAccountQuotas() async {
+        let now = Date(timeIntervalSince1970: 1_728_000_000)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let report = AntigravityTokenUsageReport(
+            days: [.init(date: now, counts: .init(input: 10, output: 5))],
+            coverage: .available, asOf: now, calendar: calendar
+        )
+        let fetcher = StubQuotaFetcher(provider: .antigravity, outputs: [
+            QuotaProviderOutput(quotas: ["first": Self.quota(30), "second": Self.quota(40)])
+        ])
+        let coordinator = QuotaRefreshCoordinator(
+            registry: QuotaProviderRegistry([fetcher]),
+            snapshots: MemoryQuotaStore(),
+            clock: TestClock(now: now),
+            antigravityTokenUsageReader: FixedAntigravityTokenReader(report: report)
+        )
+
+        let state = await coordinator.refresh(.init(provider: .antigravity, mode: .monitor))
+        XCTAssertEqual(state.antigravityTokenUsage, report)
+        XCTAssertEqual(state.quotas[.antigravity]?.count, 2)
+        XCTAssertNil(state.quotas[.antigravity]?["first"]?.analytics)
+        XCTAssertNil(state.quotas[.antigravity]?["second"]?.analytics)
+    }
+
     func testConcurrentRefreshesForProviderShareOneFetch() async {
         let gate = AsyncGate()
         let fetcher = StubQuotaFetcher(
@@ -620,4 +645,9 @@ private actor CompletionFlag {
 
 private enum TestError: Error {
     case failed
+}
+
+private struct FixedAntigravityTokenReader: AntigravityTokenUsageReading {
+    let report: AntigravityTokenUsageReport
+    func readTokenUsage() async -> AntigravityTokenUsageReport { report }
 }

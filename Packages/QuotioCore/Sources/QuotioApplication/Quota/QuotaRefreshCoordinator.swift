@@ -24,6 +24,7 @@ public struct QuotaSnapshot: Equatable, Sendable {
     public var accountIssues: [QuotaAccountID: QuotaRefreshIssue]
     public var refreshingProviders: Set<QuotaProvider>
     public var lastUpdated: Date?
+    public var antigravityTokenUsage: AntigravityTokenUsageReport?
 
     public init(
         quotas: [QuotaProvider: [String: ProviderQuota]] = [:],
@@ -32,7 +33,8 @@ public struct QuotaSnapshot: Equatable, Sendable {
         issues: [QuotaProvider: QuotaRefreshIssue] = [:],
         accountIssues: [QuotaAccountID: QuotaRefreshIssue] = [:],
         refreshingProviders: Set<QuotaProvider> = [],
-        lastUpdated: Date? = nil
+        lastUpdated: Date? = nil,
+        antigravityTokenUsage: AntigravityTokenUsageReport? = nil
     ) {
         self.quotas = quotas
         self.accountAliases = accountAliases
@@ -41,6 +43,7 @@ public struct QuotaSnapshot: Equatable, Sendable {
         self.accountIssues = accountIssues
         self.refreshingProviders = refreshingProviders
         self.lastUpdated = lastUpdated
+        self.antigravityTokenUsage = antigravityTokenUsage
     }
 
     public var persisted: QuotaSnapshot {
@@ -68,6 +71,7 @@ public actor QuotaRefreshCoordinator: LifecycleCancelling {
     private let snapshots: any QuotaSnapshotStoring
     private let clock: any DateProviding
     private let retryDelay: TimeInterval
+    private let antigravityTokenUsageReader: (any AntigravityTokenUsageReading)?
     private var inFlight: [QuotaProvider: InFlight] = [:]
     private var retryAfter: [RetryScope: Date] = [:]
     private var continuations: [UUID: AsyncStream<QuotaSnapshot>.Continuation] = [:]
@@ -82,12 +86,14 @@ public actor QuotaRefreshCoordinator: LifecycleCancelling {
         registry: QuotaProviderRegistry,
         snapshots: any QuotaSnapshotStoring,
         clock: any DateProviding,
-        retryDelay: TimeInterval = 60
+        retryDelay: TimeInterval = 60,
+        antigravityTokenUsageReader: (any AntigravityTokenUsageReading)? = nil
     ) {
         self.registry = registry
         self.snapshots = snapshots
         self.clock = clock
         self.retryDelay = retryDelay
+        self.antigravityTokenUsageReader = antigravityTokenUsageReader
     }
 
     public func states() -> AsyncStream<QuotaSnapshot> {
@@ -144,9 +150,13 @@ public actor QuotaRefreshCoordinator: LifecycleCancelling {
             operation = existing
         } else {
             let id = UUID()
+            let usageReader = request.provider == .antigravity ? antigravityTokenUsageReader : nil
             let task = Task<QuotaProviderOutput?, Never> {
+                async let usage = usageReader?.readTokenUsage()
                 do {
-                    return try await fetcher.fetch(request)
+                    var output = try await fetcher.fetch(request)
+                    output.antigravityTokenUsage = await usage
+                    return output
                 } catch {
                     return nil
                 }
@@ -285,6 +295,9 @@ public actor QuotaRefreshCoordinator: LifecycleCancelling {
             return
         }
 
+        if provider == .antigravity, let localUsage = output.antigravityTokenUsage {
+            snapshot.antigravityTokenUsage = localUsage
+        }
         output.quotas = output.quotas.filter { accountKey, _ in
             !wasRemoved(
                 provider: provider,

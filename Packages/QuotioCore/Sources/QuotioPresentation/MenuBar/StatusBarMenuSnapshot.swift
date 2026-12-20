@@ -47,6 +47,7 @@ public struct StatusBarMenuSnapshot: Equatable, Sendable {
     let selectedProvider: QuotaProvider?
     let isLoadingQuotas: Bool
     let displaySettings: StatusBarMenuDisplaySettings
+    let antigravityTokenUsage: AntigravityTokenUsageReport?
     let appearanceMode: AppearanceMode
     let language: AppLanguage
 }
@@ -120,6 +121,7 @@ public enum StatusBarMenuSnapshotMapper {
                 hideSensitiveInfo: menuBarPreferences.hideSensitiveInfo,
                 modelAggregationMode: menuBarPreferences.modelAggregationMode
             ),
+            antigravityTokenUsage: quota.antigravityTokenUsage,
             appearanceMode: appearanceMode,
             language: language
         )

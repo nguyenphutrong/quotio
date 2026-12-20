@@ -37,25 +37,32 @@ public enum QuotaCredentialAvailability: Equatable, Sendable {
     case missing
 }
 
+public protocol AntigravityTokenUsageReading: Sendable {
+    func readTokenUsage() async -> AntigravityTokenUsageReport
+}
+
 public struct QuotaProviderOutput: Sendable {
     public var quotas: [String: ProviderQuota]
     public var subscriptions: [String: QuotaSubscriptionInfo]
     public var credentialAvailability: QuotaCredentialAvailability
     public var credentialAccountKeys: Set<String>?
     public var accountAliases: [String: String]
+    public var antigravityTokenUsage: AntigravityTokenUsageReport?
 
     public init(
         quotas: [String: ProviderQuota],
         subscriptions: [String: QuotaSubscriptionInfo] = [:],
         credentialAvailability: QuotaCredentialAvailability = .unknown,
         credentialAccountKeys: Set<String>? = nil,
-        accountAliases: [String: String] = [:]
+        accountAliases: [String: String] = [:],
+        antigravityTokenUsage: AntigravityTokenUsageReport? = nil
     ) {
         self.quotas = quotas
         self.subscriptions = subscriptions
         self.credentialAvailability = credentialAvailability
         self.credentialAccountKeys = credentialAccountKeys
         self.accountAliases = accountAliases
+        self.antigravityTokenUsage = antigravityTokenUsage
     }
 }
 
