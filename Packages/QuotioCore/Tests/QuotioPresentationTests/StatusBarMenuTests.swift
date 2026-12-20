@@ -136,6 +136,36 @@ final class StatusBarMenuRendererTests: XCTestCase {
         XCTAssertEqual(filteredItems.filter(\.isSeparatorItem).count, 3)
     }
 
+    func testAntigravitySummaryAccountsReceiveWideDetailSubmenu() {
+        let summary = ProviderQuota(models: [
+            QuotaMetric(name: "antigravity-gemini-session", percentage: 70, resetTime: "")
+        ])
+        let legacy = ProviderQuota(models: [
+            QuotaMetric(name: "gemini-3-pro", percentage: 80, resetTime: "")
+        ])
+        let snapshot = StatusBarMenuSnapshotMapper.makeSnapshot(
+            mode: .monitor,
+            proxyPort: 8317,
+            isProxyRunning: false,
+            tunnel: CloudflareTunnelSnapshot(),
+            directAuthProviders: [.antigravity],
+            monitorAccounts: [],
+            quota: QuotaSnapshot(quotas: [
+                .antigravity: ["a-summary": summary, "b-legacy": legacy, "c-empty": ProviderQuota()]
+            ]),
+            installedAgents: [],
+            activeAntigravityEmail: nil,
+            menuBarPreferences: MenuBarPreferences(),
+            appearanceMode: .system,
+            language: .english
+        )
+        let menu = StatusBarMenuRenderer(snapshot: snapshot, commands: makeNoopDispatcher()).buildMenu()
+        let submenus = menu.items.compactMap(\.submenu)
+        XCTAssertEqual(submenus.count, 2)
+        XCTAssertEqual(submenus.first?.items.first?.view?.frame.width, 640)
+        XCTAssertEqual(submenus.last?.items.first?.view?.frame.width, 360)
+    }
+
     func testProviderFilterHidesItemsWithoutReplacingTrackedMenuContents() {
         var selections: [QuotaProvider?] = []
         let controller = StatusBarProviderFilterController(selectedProvider: nil) {
