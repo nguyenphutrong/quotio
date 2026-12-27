@@ -66,11 +66,11 @@ Sources:
 - Dock icon opens Settings on macOS: code, [main.rs](src/main.rs#L125-L127).
   **Unverified** on a Mac.
 - First-run defaults (all providers, automatic login discovery, history on,
-  refresh every 600 seconds): code, [host.rs](src/host.rs#L214-L224); branch run
+  refresh every 600 seconds): code, [host.rs](src/host.rs#L217-L227); branch run
   wrote those values to `host.toml`. Both settings appear on Settings →
   General: code, [general.rs](src/ui/settings/general.rs#L115-L160).
 - Rejected key shows "the provider did not accept this credential" and saves
-  nothing: code, [host.rs](src/host.rs#L62); earlier test with a fake provider,
+  nothing: code, [host.rs](src/host.rs#L65); earlier test with a fake provider,
   which also covered refresh, restart and populated history.
 - Keychain **Always Allow**; one-time Allow does not cover background reads:
   code, [privacy.rs](src/ui/settings/privacy.rs#L212); earlier test with a
@@ -94,7 +94,7 @@ Sources:
 
 - English only: code, [general.rs](src/ui/settings/general.rs#L101-L111).
 - No self-update, proxy, iPhone sharing or launch at login: code,
-  [main.rs](src/main.rs#L148), [host.rs](src/host.rs#L206),
+  [main.rs](src/main.rs#L148), [host.rs](src/host.rs#L209),
   [updater.rs](src/updater.rs#L77), [mod.rs](src/ui/settings/mod.rs#L187).
 - Swift preferences, pins and proxy settings are not imported: code,
   [prefs.rs](src/prefs.rs#L158-L159),
@@ -104,7 +104,7 @@ Sources:
 - Supported targets: Trong's Preview scope; [PACKAGING.md](PACKAGING.md) still
   names Windows 11, which no longer matches the scope.
 - Linux key file beside the data, no keyring: code,
-  [host.rs](src/host.rs#L286-L334).
+  [host.rs](src/host.rs#L289-L337).
 - Not in the user guide: the Preview still creates an unused proxy key at
   `~/.local/share/quotio/proxy/management.key` (directory mode 0755). Code,
   [proxy.rs](src/proxy.rs#L222-L228); branch run created it.
@@ -118,12 +118,12 @@ Sources:
   `accounts-quotio-desktop.history/quota.sqlite`. Folders are `0700`, files
   `0600`. The history database reports `user_version` 2 and passes
   `integrity_check`. `desktop.json` appears after a preference changes. Code,
-  [host.rs](src/host.rs#L166-L224), [host.rs](src/host.rs#L286-L334),
+  [host.rs](src/host.rs#L169-L227), [host.rs](src/host.rs#L289-L337),
   [prefs.rs](src/prefs.rs#L352-L355).
 - `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME` and `QUOTIO_VAULT_KEY_FILE` override the
-  defaults: code, [host.rs](src/host.rs#L286-L298).
+  defaults: code, [host.rs](src/host.rs#L289-L301).
 - macOS paths, Developer ID build sharing the CLI store: code,
-  [host.rs](src/host.rs#L166-L175), [host.rs](src/host.rs#L240-L249),
+  [host.rs](src/host.rs#L169-L178), [host.rs](src/host.rs#L243-L252),
   [vault.rs](../cli/src/accounts/vault.rs#L31-L33),
   [vault.rs](../cli/src/accounts/vault.rs#L291-L296),
   [config.rs](../cli/src/config.rs#L84-L87),
@@ -136,7 +136,7 @@ Sources:
 ## Go back to the current Quotio app
 
 - Swift 1.0 betas with the signed helper share the Preview's account store:
-  code, [host.rs](src/host.rs#L240-L249), [RELEASE.md](../macos/RELEASE.md#L65).
+  code, [host.rs](src/host.rs#L243-L252), [RELEASE.md](../macos/RELEASE.md#L65).
   An earlier test went from Swift beta build 87 to a GPUI build and back and
   kept the accounts without a Keychain prompt. **Unverified** with this
   Preview.
