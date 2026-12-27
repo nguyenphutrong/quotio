@@ -33,6 +33,11 @@ pub(crate) fn account_code(error: &AccountError) -> &'static str {
         AccountError::CallbackPort => "callback_port_unavailable",
         AccountError::OAuth => "oauth_failed",
         AccountError::Cancelled => "oauth_expired_or_cancelled",
+        AccountError::Provider(
+            crate::error::ProviderError::Timeout
+            | crate::error::ProviderError::Transient
+            | crate::error::ProviderError::RateLimited,
+        ) => "provider_unavailable",
         AccountError::Provider(_) => "credential_validation_failed",
         _ => "invalid_credential",
     }

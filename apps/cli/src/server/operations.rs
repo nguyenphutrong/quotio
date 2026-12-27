@@ -12,6 +12,8 @@ pub struct Operation {
     pub status: &'static str,
     pub result: Option<Value>,
     pub error: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<&'static str>,
     pub message: Option<&'static str>,
 }
 struct Entry {
@@ -88,6 +90,7 @@ impl Operations {
             status: "running",
             result: None,
             error: None,
+            reason: None,
             message: None,
         };
         self.entries.insert(
@@ -115,7 +118,9 @@ impl Operations {
             match result {
                 Ok(value) => e.operation.result = Some(value),
                 Err(code) => {
+                    let (code, reason) = super::security::wire_code(code);
                     e.operation.error = Some(code);
+                    e.operation.reason = reason;
                     if code == "credential_storage_unavailable" {
                         e.operation.message = Some(
                             "Allow Quotio access to its account vault on the Mac server, then retry. Remote requests cannot display Keychain authorization prompts.",

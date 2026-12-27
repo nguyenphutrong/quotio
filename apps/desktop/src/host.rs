@@ -55,6 +55,9 @@ impl std::fmt::Display for HostError {
                 "the account vault is locked"
             }
             "duplicate_account" => "this account is already in Quotio",
+            "provider_unavailable" => {
+                "Quotio could not check this account with the provider. Check your connection and try again later."
+            }
             "account_not_found" => "the account no longer exists",
             "account_busy" => "the account is busy; try again in a moment",
             "invalid_label" => "names must be 1–80 characters",
@@ -435,8 +438,7 @@ impl HostClient for LoopbackClient {
             match operation["status"].as_str() {
                 Some("completed") => Ok(operation["result"].take()),
                 _ => Err(HostError {
-                    code: operation["error"]
-                        .as_str()
+                    code: error_code(&operation)
                         .unwrap_or("operation_failed")
                         .to_owned(),
                 }
@@ -469,6 +471,11 @@ impl HostClient for LoopbackClient {
     }
 }
 
+/// `reason`, when present, is finer than the `error` older clients read.
+fn error_code(body: &Value) -> Option<&str> {
+    body["reason"].as_str().or(body["error"].as_str())
+}
+
 /// Turn a failed response into the host's error code, e.g. `credential_storage_unavailable`.
 async fn check(response: reqwest::Response) -> Result<reqwest::Response> {
     let status = response.status();
@@ -476,7 +483,7 @@ async fn check(response: reqwest::Response) -> Result<reqwest::Response> {
         return Ok(response);
     }
     let body: Value = response.json().await.unwrap_or_default();
-    match body["error"].as_str() {
+    match error_code(&body) {
         Some(code) => Err(HostError { code: code.into() }.into()),
         None => bail!("host returned {status}"),
     }
@@ -508,4 +515,30 @@ pub fn load_fixture(path: &std::path::Path) -> Result<Snapshot> {
     let snapshot: Snapshot = serde_json::from_slice(&std::fs::read(path)?)?;
     snapshot.validate().map_err(|code| anyhow!(code))?;
     Ok(snapshot)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unavailable_providers_and_rejected_keys_read_differently() {
+        let message = |body: Value| {
+            HostError {
+                code: error_code(&body).unwrap().into(),
+            }
+            .to_string()
+        };
+        assert_eq!(
+            message(serde_json::json!({"error": "credential_validation_failed"})),
+            "the provider did not accept this credential"
+        );
+        assert_eq!(
+            message(serde_json::json!({
+                "error": "credential_validation_failed",
+                "reason": "provider_unavailable"
+            })),
+            "Quotio could not check this account with the provider. Check your connection and try again later."
+        );
+    }
 }

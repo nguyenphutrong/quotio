@@ -183,8 +183,21 @@ fn authorized(request: &Request, key: Option<&hmac::Key>) -> bool {
     let tag = hmac::sign(&candidate, b"quotio-server-auth-v1");
     hmac::verify(key, b"quotio-server-auth-v1", tag.as_ref()).is_ok()
 }
+/// Splits a code into the `error` older clients know and an optional finer `reason`.
+/// The Swift app reads only `error`, so it keeps treating a failed check as a
+/// rejected credential.
+pub fn wire_code(code: &'static str) -> (&'static str, Option<&'static str>) {
+    match code {
+        "provider_unavailable" => ("credential_validation_failed", Some(code)),
+        _ => (code, None),
+    }
+}
 pub fn error(status: StatusCode, code: &'static str) -> Response {
+    let (code, reason) = wire_code(code);
     let mut body = json!({"error":code});
+    if let Some(reason) = reason {
+        body["reason"] = json!(reason);
+    }
     if code == "host_interaction_required" {
         body["message"] = json!(
             "Complete this action on the host. Remote clients cannot approve operating-system access or host-local browser sign-in."

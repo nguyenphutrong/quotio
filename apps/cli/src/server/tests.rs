@@ -3300,3 +3300,136 @@ async fn public_hosts_require_local_approval_for_native_access_and_browser_sign_
     let _ = server.await;
     std::fs::remove_dir_all(dir).unwrap();
 }
+#[tokio::test]
+async fn adding_a_key_tells_unavailable_providers_apart_from_rejected_keys() {
+    use std::io::{Read as _, Write as _};
+    // HTTPS answers from a server that only this test's client trusts.
+    let rcgen::CertifiedKey { cert, signing_key } =
+        rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+    let tls = Arc::new(
+        rustls::ServerConfig::builder_with_provider(Arc::new(
+            rustls::crypto::ring::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(
+            vec![cert.der().clone()],
+            rustls::pki_types::PrivatePkcs8KeyDer::from(signing_key.serialize_der()).into(),
+        )
+        .unwrap(),
+    );
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let https = |status: &'static str| {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (tls, stop) = (tls.clone(), stop.clone());
+        let worker = std::thread::spawn(move || {
+            let mut requests = Vec::new();
+            while !stop.load(Ordering::SeqCst) {
+                let Ok((socket, _)) = listener.accept() else {
+                    std::thread::sleep(Duration::from_millis(5));
+                    continue;
+                };
+                socket.set_nonblocking(false).unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut stream = rustls::StreamOwned::new(
+                    rustls::ServerConnection::new(tls.clone()).unwrap(),
+                    socket,
+                );
+                let mut request = Vec::new();
+                while !request.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    stream.read_exact(&mut byte).unwrap();
+                    request.push(byte[0]);
+                }
+                write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                )
+                .unwrap();
+                stream.flush().unwrap();
+                requests.push(String::from_utf8(request).unwrap());
+            }
+            requests
+        });
+        (port, worker)
+    };
+    let (rejecting, rejecting_worker) = https("401 Unauthorized");
+    let (failing, failing_worker) = https("503 Service Unavailable");
+    let (limited, limited_worker) = https("429 Too Many Requests");
+    // Plain TCP where HTTPS is expected: the TLS handshake fails.
+    let plain = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let plain_port = plain.local_addr().unwrap().port();
+    let plain_worker = std::thread::spawn(move || {
+        let (mut socket, _) = plain.accept().unwrap();
+        let _ = socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+    });
+    // Nothing listens here: the connection is refused.
+    let closed_port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+
+    let (mut state, dir, _) = fixture().await;
+    Arc::get_mut(&mut state).unwrap().context.http = reqwest::Client::builder()
+        .tls_built_in_root_certs(false)
+        .add_root_certificate(reqwest::Certificate::from_der(cert.der()).unwrap())
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap();
+    let accounts = || async {
+        let Json(list) = management::resolved_accounts(State(state.clone()), security::owner())
+            .await
+            .unwrap_or_else(|_| panic!());
+        serde_json::to_value(list).unwrap()["accounts"].clone()
+    };
+    let before = accounts().await;
+    for (port, reason) in [
+        (rejecting, None),
+        (failing, Some("provider_unavailable")),
+        (limited, Some("provider_unavailable")),
+        (plain_port, Some("provider_unavailable")),
+        (closed_port, Some("provider_unavailable")),
+    ] {
+        let (_, Json(operation)) = management::resolved_create(
+            State(state.clone()),
+            security::owner(),
+            key(&format!("create-{port}")),
+            ApiJson(json!({
+                "provider": "litellm",
+                "api_key": "synthetic-litellm-key",
+                "settings": {"base_url": format!("https://localhost:{port}")}
+            })),
+        )
+        .await
+        .unwrap_or_else(|_| panic!());
+        let wire = serde_json::to_value(done(&state, &operation.id).await).unwrap();
+        // Clients that read only `error` keep today's rejected-credential handling.
+        assert_eq!(
+            wire["error"], "credential_validation_failed",
+            "{port}: {wire}"
+        );
+        assert_eq!(wire["reason"].as_str(), reason, "{port}: {wire}");
+        assert_eq!(accounts().await, before, "{port}: no account may be saved");
+    }
+    stop.store(true, Ordering::SeqCst);
+    for worker in [rejecting_worker, failing_worker, limited_worker] {
+        let requests = worker.join().unwrap();
+        assert!(!requests.is_empty());
+        assert!(requests.iter().all(|request| {
+            request
+                .to_lowercase()
+                .contains("authorization: bearer synthetic-litellm-key")
+        }));
+    }
+    plain_worker.join().unwrap();
+    for job in state.jobs.lock().unwrap().drain(..) {
+        job.abort();
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
