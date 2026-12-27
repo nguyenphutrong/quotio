@@ -1,0 +1,160 @@
+# Preview guide evidence
+
+Evidence for each statement in [PREVIEW.md](PREVIEW.md). **Unverified** marks
+statements that no test has confirmed.
+
+Sources:
+
+- **Code:** a link to the source line.
+- **Branch run:** the Linux Preview build from branch `preview/deps-and-guide`,
+  run in an Amp orb on 2026-12-27. `/etc/os-release` reports Debian GNU/Linux
+  13 (trixie), `DEBIAN_VERSION_FULL=13.8`, x86_64, with no display or D-Bus
+  session. This is not Ubuntu or macOS acceptance.
+- **Earlier test:** synthetic-data tests of Preview candidate 40 (commit
+  `2b007740`), recorded in the GPUI cutover audit. Since that commit, only
+  dependency updates touched the desktop app and CLI, and `apps/desktop/src`
+  is unchanged.
+
+## Install on macOS
+
+- Package names `QuotioDesktop-<version>-macos-universal.dmg` and `.zip`, the
+  app `Quotio Desktop Preview.app`, the DMG volume `Quotio Desktop Preview`
+  and the manifest `quotio-desktop-universal-apple-darwin.SHA256SUMS`: code,
+  [package.py](scripts/package.py#L54), [L117-L131](scripts/package.py#L117-L131),
+  [L184](scripts/package.py#L184), [L234-L235](scripts/package.py#L234-L235).
+  **Unverified:** no macOS package was built from this branch.
+- Bundle ID `app.bytrong.quotio.preview`, separate from the Swift app: code,
+  [package.py](scripts/package.py#L185).
+- Never run two versions against one store: packaged README note, code,
+  [package.py](scripts/package.py#L158).
+- **Unverified:** notarization and first launch from Finder with quarantine for
+  a Preview from this branch. An earlier test notarized a different GPUI test
+  bundle; that result does not carry over.
+
+## Install on Ubuntu 24.04
+
+- Requirements (glibc 2.39+, Vulkan with a GPU driver, fontconfig, FreeType,
+  xkbcommon): packaged README note, code,
+  [package.py](scripts/package.py#L164).
+- File and folder names: branch run. The packager wrote
+  `quotio-desktop-x86_64-unknown-linux-gnu`,
+  `quotio-desktop-x86_64-unknown-linux-gnu.tar.gz` and
+  `quotio-desktop-x86_64-unknown-linux-gnu.SHA256SUMS`. The archive holds one
+  folder, `quotio-desktop-0.1.0/`, with `LICENSE`, `README.txt`,
+  `app.quotio.Quotio.desktop`, `app.quotio.Quotio.png` and `quotio-desktop`.
+  The folder name follows the version in `Cargo.toml`
+  ([package.py](scripts/package.py#L148), [L187](scripts/package.py#L187)).
+- Checksum command: branch run. The manifest lists both the raw binary and the
+  archive. With only the archive and the manifest in the folder, plain
+  `sha256sum -c` exits 1 because the binary is missing.
+  `sha256sum -c --ignore-missing` prints
+  `quotio-desktop-x86_64-unknown-linux-gnu.tar.gz: OK` and exits 0. The checksum
+  detects a damaged download; it does not prove who built the file.
+- `--version` prints `quotio-desktop 0.1.0 preview`: branch run.
+- **Unverified:** the optional app-menu launcher, and any run on a real
+  Ubuntu 24.04 desktop with a GPU or GNOME. An earlier test ran the package in
+  Ubuntu 24.04 userspace on headless Sway with software rendering.
+
+## First run
+
+- Menu-bar or tray icon, popup, Settings from its menu: code,
+  [main.rs](src/main.rs#L163-L195), [linux.rs](src/tray/linux.rs#L69).
+- Without a tray host, the app prints `Tray unavailable (…); opening the
+  settings window.` and opens Settings: code,
+  [main.rs](src/main.rs#L163-L195); branch run reproduced the message without
+  D-Bus. **Unverified:** the tray on stock GNOME on Ubuntu 24.04.
+- Dock icon opens Settings on macOS: code, [main.rs](src/main.rs#L125-L127).
+  **Unverified** on a Mac.
+- First-run defaults (all providers, automatic login discovery, history on,
+  refresh every 600 seconds): code, [host.rs](src/host.rs#L214-L224); branch run
+  wrote those values to `host.toml`. Both settings appear on Settings →
+  General: code, [general.rs](src/ui/settings/general.rs#L115-L160).
+- Rejected key shows "the provider did not accept this credential" and saves
+  nothing: code, [host.rs](src/host.rs#L62); earlier test with a fake provider,
+  which also covered refresh, restart and populated history.
+- Keychain **Always Allow**; one-time Allow does not cover background reads:
+  code, [privacy.rs](src/ui/settings/privacy.rs#L212); earlier test with a
+  disposable Keychain. **Unverified** with this Preview.
+
+## Install a newer Preview
+
+- The Preview never checks for, downloads or installs updates: code,
+  [updater.rs](src/updater.rs#L77-L109). About says "This Preview uses manual
+  updates only": code, [about.rs](src/ui/settings/about.rs#L111-L119).
+- Closing the window does not quit: code, `QuitMode::Explicit` in
+  [main.rs](src/main.rs#L122-L124).
+- Steps: Preview About text and packaged README note. The earlier test did an
+  app-only upgrade from an older Linux build to candidate 40. Accounts,
+  preferences and history stayed byte-identical, and a deliberately broken
+  executable changed no data.
+- **Unverified:** a Preview-to-Preview upgrade (only one Preview exists) and
+  any upgrade on macOS.
+
+## Known limits
+
+- English only: code, [general.rs](src/ui/settings/general.rs#L101-L111).
+- No self-update, proxy, iPhone sharing or launch at login: code,
+  [main.rs](src/main.rs#L148), [host.rs](src/host.rs#L206),
+  [updater.rs](src/updater.rs#L77), [mod.rs](src/ui/settings/mod.rs#L187).
+- Swift preferences, pins and proxy settings are not imported: code,
+  [prefs.rs](src/prefs.rs#L158-L159),
+  [privacy.rs](src/ui/settings/privacy.rs#L226-L227).
+- PIV accounts cannot be moved: packaged README note,
+  [package.py](scripts/package.py#L158).
+- Supported targets: Trong's Preview scope; [PACKAGING.md](PACKAGING.md) still
+  names Windows 11, which no longer matches the scope.
+- Linux key file beside the data, no keyring: code,
+  [host.rs](src/host.rs#L286-L334).
+- Not in the user guide: the Preview still creates an unused proxy key at
+  `~/.local/share/quotio/proxy/management.key` (directory mode 0755). Code,
+  [proxy.rs](src/proxy.rs#L222-L228); branch run created it.
+
+## Where your data is
+
+- Linux paths: branch run with an empty home folder created
+  `~/.config/quotio/{host.toml,host.toml.lock,vault.key}` and, under
+  `~/.local/share/quotio/accounts/`, `vault-quotio-desktop/accounts.enc`,
+  `accounts-quotio-desktop.lock` and
+  `accounts-quotio-desktop.history/quota.sqlite`. Folders are `0700`, files
+  `0600`. The history database reports `user_version` 2 and passes
+  `integrity_check`. `desktop.json` appears after a preference changes. Code,
+  [host.rs](src/host.rs#L166-L224), [host.rs](src/host.rs#L286-L334),
+  [prefs.rs](src/prefs.rs#L352-L355).
+- `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME` and `QUOTIO_VAULT_KEY_FILE` override the
+  defaults: code, [host.rs](src/host.rs#L286-L298).
+- macOS paths, Developer ID build sharing the CLI store: code,
+  [host.rs](src/host.rs#L166-L175), [host.rs](src/host.rs#L240-L249),
+  [vault.rs](../cli/src/accounts/vault.rs#L31-L33),
+  [vault.rs](../cli/src/accounts/vault.rs#L291-L296),
+  [config.rs](../cli/src/config.rs#L84-L87),
+  [server.rs](../cli/src/server.rs#L1204-L1208),
+  [prefs.rs](src/prefs.rs#L352-L355), [RELEASE.md](../macos/RELEASE.md#L65).
+  A build without Developer ID signing keeps its own store under
+  `~/Library/Application Support/app.Quotio.Quotio/accounts/`. **Unverified:**
+  not run on a Mac.
+
+## Go back to the current Quotio app
+
+- Swift 1.0 betas with the signed helper share the Preview's account store:
+  code, [host.rs](src/host.rs#L240-L249), [RELEASE.md](../macos/RELEASE.md#L65).
+  An earlier test went from Swift beta build 87 to a GPUI build and back and
+  kept the accounts without a Keychain prompt. **Unverified** with this
+  Preview.
+- Swift 0.x (latest `v0.33.1`) has no Rust helper and keeps its own store:
+  the audit's earlier inspection of the `v0.33.1` archive. The Preview has no
+  code that reads or writes that store. **Unverified:** no test.
+- An older app refuses a newer account-store format instead of overwriting it:
+  test `accounts::vault::tests::enterprise_copilot_hosts_require_format_twenty`,
+  passing on this branch. An older app opens a newer history database without
+  history and leaves it unchanged: code,
+  [history.rs](../cli/src/history.rs#L422-L425).
+- **Unverified:** the Swift bridge build that moves 0.x accounts is not
+  available. Checked read-only with `gh release list -R nguyenphutrong/quotio`
+  on 2026-12-27 at 09:54 UTC: 94 releases, including 4 drafts (all CLI). None
+  is a bridge build or a `desktop-v*` release. The newest app release is
+  `v1.0.0-beta.11` (2026-10-28); the newest non-beta app release is `v0.33.1`.
+  "Not published" rests on that list; whether a bridge exists elsewhere is
+  not checked.
+- Linux backup restore: the earlier test restored an older build with its
+  matching backup and got back exactly the backed-up accounts, names, theme
+  and history. **Unverified** between two Previews.
