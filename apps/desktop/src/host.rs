@@ -56,7 +56,7 @@ impl std::fmt::Display for HostError {
             }
             "duplicate_account" => "this account is already in Quotio",
             "provider_unavailable" => {
-                "Quotio could not check this account with the provider. Check your connection and try again later."
+                "Quotio could not check this account with the provider; check your connection and try again later"
             }
             "account_not_found" => "the account no longer exists",
             "account_busy" => "the account is busy; try again in a moment",
@@ -538,7 +538,7 @@ mod tests {
                 "error": "credential_validation_failed",
                 "reason": "provider_unavailable"
             })),
-            "Quotio could not check this account with the provider. Check your connection and try again later."
+            "Quotio could not check this account with the provider; check your connection and try again later"
         );
     }
 }
