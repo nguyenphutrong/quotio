@@ -83,6 +83,28 @@ signature and may trigger SmartScreen. Ed25519 updater signatures do not
 replace Authenticode signatures. The in-app updater needs write access beside
 the executable.
 
+### Build a Windows x64 installer
+
+For a per-user installer with an English or Simplified Chinese wizard, use the
+Windows packaging script from the repository root. It requires Python 3.11+
+with Pillow, Rust stable MSVC, Visual Studio C++ Build Tools, the Windows SDK,
+Inno Setup 6.7.3 and its Simplified Chinese translation. See the
+[Windows build guide](scripts/windows/BUILD-Windows.md) for a PowerShell
+example with pinned downloads and checksums.
+
+```powershell
+python apps/desktop/scripts/windows/release.py --iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" --chinese ".\ChineseSimplified.isl" --output dist/windows-x64
+```
+
+Choose a new output directory. The script builds the full desktop app with
+the locked dependencies and produces an unsigned installer, a portable ZIP
+and SHA256SUMS.txt. Both packages include the required MSVC runtime files and
+license notices. The installer adds a Start menu entry, an optional desktop
+shortcut and an uninstaller. It leaves account data and preferences in place.
+This produces a local, full desktop build, not the restricted core Preview. It
+does not publish a release, change the signed update channel or imply release
+acceptance. Follow the verification steps below before distributing packages.
+
 ## Package a universal macOS preview
 
 Use a Mac with Xcode command-line tools and both Rust targets installed:
