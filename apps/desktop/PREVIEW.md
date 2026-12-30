@@ -9,6 +9,10 @@ by hand. It runs on:
 The current Quotio Mac app stays the main download. Installing the Preview does
 not replace or change it.
 
+This guide covers privately supplied candidates, not a release announcement.
+Get the package, source commit, and checksum manifest from a trusted supplier.
+A checksum detects corruption only if you trust the manifest's source.
+
 ## Install on macOS
 
 1. Download `QuotioDesktop-<version>-macos-universal.dmg` (or the `.zip` with
@@ -42,10 +46,13 @@ You need a working graphics driver with Vulkan and a Wayland session.
    ./quotio-desktop-<version>/quotio-desktop
    ```
 
-Optional, not tested yet: to start Quotio from the app menu, copy
+Optional: to start Quotio from the app menu, copy
 `quotio-desktop` to `~/.local/bin`, `app.quotio.Quotio.png` to
 `~/.local/share/icons/hicolor/512x512/apps`, and `app.quotio.Quotio.desktop`
-to `~/.local/share/applications`.
+to `~/.local/share/applications`. Create those directories if needed. The
+graphical session's `PATH` must include `~/.local/bin`. Otherwise, set the
+desktop entry's `Exec` to the executable's absolute path. This launcher was
+tested under headless Sway, not the GNOME app menu.
 
 ## First run
 
@@ -60,6 +67,8 @@ to `~/.local/share/applications`.
   every 10 minutes. Change both in **Settings → General**.
 - Add accounts in **Settings → Accounts**. If a provider rejects a key, Quotio
   says so and does not save the account.
+- Linux trays show an icon only. Account pins and text next to the icon are
+  macOS features. The active-account mark in an account row is not a tray pin.
 - On macOS, Keychain may ask whether Quotio can use your saved accounts.
   Choose **Always Allow**. A one-time **Allow** is not enough for background
   refreshes.
@@ -70,11 +79,14 @@ The Preview never updates itself.
 
 1. Download the newer Preview and check it as described under Install.
 2. Choose **Quit Quotio** from its menu. Closing the window does not quit it.
-3. Back up your data folders (see [Where your data is](#where-your-data-is)).
+3. Quit any CLI process using the same store, then back up your complete data
+   folders and key (see [Where your data is](#where-your-data-is)).
 4. Keep the previous download.
 5. Replace only the app: drag the new app over the old one in Applications,
-   or unpack the new Linux archive in place of the old folder.
-6. Start Quotio and check your accounts and history.
+   or extract the new Linux archive separately and replace the installed copy.
+   If you installed a launcher copy in `~/.local/bin`, update that copy too.
+6. Start Quotio and check account names, paused state, preferences, populated
+   history, and refresh with the saved credentials.
 
 Never delete the data folders, even if Quotio does not start. Report the
 problem instead.
@@ -102,7 +114,14 @@ problem instead.
 | Saved accounts and quota history | `~/.local/share/quotio/accounts/` |
 
 Back up both folders together. Without `vault.key`, the saved accounts cannot
-be opened.
+be opened. Preserve the complete `~/.local/share/quotio/` directory, including
+related state outside `accounts/`.
+
+If set, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` replace `~/.config` and
+`~/.local/share`. If you use `QUOTIO_VAULT_KEY_FILE` or
+`QUOTIO_VAULT_KEY_FD`, preserve the external key through its secure backup
+procedure. Keep backups private and preferably encrypted. Never attach keys,
+vaults, or complete backups to a bug report.
 
 ### macOS
 
@@ -114,6 +133,11 @@ be opened.
 
 The Preview shares saved accounts with the `quotio` command-line tool and with
 Quotio 1.0 beta.
+
+Copying Application Support alone does not preserve Keychain credentials.
+Preserve the corresponding Keychain items with an authorized system backup.
+A separate Preview bundle does not isolate the shared account store. Use a
+disposable macOS user for synthetic acceptance.
 
 ## Go back to the current Quotio app
 
@@ -130,6 +154,21 @@ Quotio 1.0 beta.
 
 ### Linux
 
-There is no earlier Linux app. To go back to an earlier Preview, quit Quotio,
-restore both data folders from the backup you made before updating, then start
-the earlier Preview. Changes made after that backup are lost.
+If the new executable fails to launch, reinstall the verified candidate while
+preserving the store. Do not delete data to repair a launch failure.
+
+To go back to an earlier Preview, quit Quotio and preserve a separate complete
+copy of the post-update data and key. Restore the earlier executable with its
+matched pre-update data and key backup. Do not assume an older executable can
+read a newer schema. Changes after that backup remain in the separate copy,
+not in the restored store. To retry the newer Preview, restore its matching
+post-update state before starting it.
+
+## Acceptance and retained risks
+
+The [Ubuntu acceptance record](../../specs/gpui-cutover/UBUNTU-PREVIEW-ACCEPTANCE.md#independent-exact-package-https-run-2026-12-28)
+covers an exact `a6735cd` package in Ubuntu userspace with headless Sway and CPU
+rendering. It does not cover a newer executable, GNOME, a real GPU, or macOS.
+Windows remains experimental and unsupported. See [dependency triage](DEPENDENCY-TRIAGE.md)
+for retained advisories. Passing functional acceptance is not a security waiver
+or permission to distribute.

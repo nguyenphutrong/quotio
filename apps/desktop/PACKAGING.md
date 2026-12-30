@@ -13,11 +13,16 @@ sharing preferences do not start those services. It does not import Swift
 preferences or pins. Existing GPUI preferences are retained; this is not a data
 reset or an isolated vault.
 
-The acceptance targets are Apple Silicon on macOS 15 or newer, Ubuntu 24.04
-x86_64 on Wayland, and Windows 11 x86_64. Intel, macOS 14, Linux X11, other
-distributions, Windows ARM, and PIV migration are outside this Preview's scope.
+The required acceptance targets are Apple Silicon on macOS 15 or newer and
+Ubuntu 24.04 x86_64 on Wayland. Windows 11 x86_64 is experimental, not supported,
+and is not a gate for the first Preview. Its unsigned portable ZIP has not
+passed native C1–C3 acceptance or SmartScreen and Defender checks. Intel,
+macOS 14, Linux X11, other distributions, Windows ARM, and PIV migration are
+outside this Preview's scope.
 The universal Mac packager still includes an Intel slice and targets macOS 14
 at the binary level; that does not extend the supported Preview matrix.
+See [the Preview guide](PREVIEW.md) for installation, backup, manual updates,
+and recovery, and [dependency triage](DEPENDENCY-TRIAGE.md) for retained notices.
 
 ```sh
 python3 apps/desktop/scripts/package.py --preview \
@@ -48,7 +53,10 @@ recover an app launch failure.
 
 Packaging is not acceptance or publishing. Before distributing, verify core
 flows, credential errors, accounts and populated-history persistence, and
-manual upgrade/recovery on each target above. macOS also needs authorized
+manual upgrade/recovery on both required targets above. The approved Linux
+acceptance environment is Ubuntu 24.04 userspace with headless Sway, Waybar,
+and CPU rendering in an orb. It does not cover GNOME, real GPU drivers, or
+physical-disk durability. macOS also needs authorized
 notarization and quarantine first-launch checks. Keep bridge89 available with
 migration instructions. Swift remains the default download until a separate
 cutover approval.

@@ -1,5 +1,11 @@
 # Ubuntu 24.04 Preview acceptance (a6735cd)
 
+The first report below records the 2026-12-27 local-CA run. A separate
+[exact-package HTTPS run](#independent-exact-package-https-run-2026-12-28)
+completed the provider cases on 2026-12-28 without changing the executable or
+TLS features. The two runs have different package hashes and baselines.
+Neither result accepts the newer source on `master` or authorizes distribution.
+
 **Result:** the a6735cd Linux Preview package passes C1, C3 and every C2 case
 that does not need a provider response, in an Ubuntu 24.04 userspace with
 headless Sway (Wayland). The exact package cannot add or refresh an account
@@ -179,3 +185,73 @@ migration work.
 3. Whether to change the add-account error contract (F1), which touches Swift.
 4. The Linux pin option (A, B or C).
 5. Physical Ubuntu GNOME with a GPU and AppIndicator is still untested.
+
+## Independent exact-package HTTPS run (2026-12-28)
+
+This run passes C1–C3 on a separately rebuilt, unmodified `a6735cd` package.
+The provider cases use a temporary synthetic HTTPS gateway with a publicly
+trusted certificate. They need no extra native-roots feature, custom CA,
+TLS bypass, demo mode, or fixture injection. This does not resolve F2 for
+private enterprise CAs. F1 was subsequently fixed in `384b71ef`; that newer
+source was not packaged or accepted by this run.
+
+### Provenance and limits
+
+| Item | Value |
+| --- | --- |
+| Candidate source | `a6735cd17ac3bfc9d2fdbfca6ae80e0d9298a7e3` |
+| Candidate archive SHA256 | `b0854af6ff187ac18aabe9ed25fba45ebbfaa73e335ceb7d1b033f54896b19ca` |
+| Candidate executable SHA256 | `4824850dc4490570a88b1c99ff133a11da7d181517a3c78c2c3a7b9f9171fc4f` |
+| Candidate version | `quotio-desktop 0.1.0 preview` |
+| Recovery baseline source | `a45d8e9f106eb48af2ca1ae0f7cb0e32cf98344f` |
+| Baseline archive SHA256 | `21f0bd700dde37b78db2b2b8a249984dca9af5f05f50b51cccadbc951fa3d5c5` |
+| Baseline executable SHA256 | `31e7b8172d022873fe6ef020fce85ff1753f10590f198d26fc05f9473ab07441` |
+
+Both packages were built in Ubuntu 24.04.5 userspace, glibc 2.39, using
+`package.py --preview --target x86_64-unknown-linux-gnu`. The source commits
+differ only in the CLI and desktop lockfiles. Both report the same version,
+so hashes identify the installed executable at each step.
+
+The session uses Sway 1.9, Waybar 0.9.24, private D-Bus, and CPU Vulkan in a
+Linux orb. This is not an Ubuntu boot, GNOME, a real GPU, logind, or a physical
+disk durability test. All account identities and provider responses are
+synthetic. A read-only inspector independently compares decrypted metadata
+and SQLite observations after process exit. It does not create app state.
+
+### Executed cases
+
+| Case | Observed result | Local evidence |
+| --- | --- | --- |
+| C1 package and launch | Checksums, version, dependencies, tray popup, context menu, Quit, desktop-entry relaunch, and executable identity pass under Sway/Waybar | `package-checksums.log`, `ldd.txt`, `version.txt`, `c1-desktop-open-settings.png`, `c1-tray-final.mp4` |
+| C2 invalid credential | Gateway returns 401, UI rejects the key, and no account is saved | `synthetic-https.log`, `c2-invalid-401.png` |
+| C2 add and duplicate | Exact packaged executable adds Alpha and Beta through HTTPS. A repeated Alpha key is rejected, leaving two accounts | `c2-add-refresh.mp4`, `c2-after-duplicate.json` |
+| C2 refresh and history | Asymmetric remaining quotas change from Alpha 87% and Beta 30% to 63% and 90%. New observations appear in history | `c2-refresh-history.mp4`, `c2-first-state.json`, `c2-refreshed-state.json` |
+| C2 edits and removal | Rename, pause, resume, and cancelled deletion preserve the intended state. Confirmed deletion removes Beta and only Beta's history | `c2-account-actions.mp4`, `c2-cancelled-removal.json`, `c2-removed-state.json` |
+| C2 restart | Credentials, names, enabled state, dark/rings preferences, and populated history persist. Refresh uses the saved key after restart | `c2-before-restart.json`, `c2-after-restart.json`, `c2-restart.mp4` |
+| C2 retained preferences | Seeded legacy proxy/sharing settings do not start those services | `c2-legacy-service-check.log` |
+| C3 baseline and upgrade | Baseline actually writes a rename. Full config, data, and key backup precedes app-only replacement. Candidate preserves the backed-up account state and history | `c3-pre.json`, `c3-upgraded.json`, `c3-upgrade.mp4` |
+| C3 invalid inputs | Manual checksum verification rejects a damaged archive. A four-byte executable fails with ENOEXEC and leaves all data-file hashes unchanged | `c3-bad-checksum.log`, `c3-bad-executable.log` |
+| C3 recovery | Reinstall keeps post-upgrade edits. Baseline plus matched pre-backup restores the old state. Candidate plus matched post-state restores the newer state and refreshes | `c3-post.json`, `c3-recovered.json`, `c3-restored.json`, `c3-retry.json`, `c3-final.json` |
+
+The checksum rejection is a manual installation check, not an automatic
+Preview update feature. Recovery does not prove schema downgrade compatibility:
+these two source revisions share a schema. Power loss and writes to physical
+storage remain untested. The temporary HTTPS access and all synthetic app
+services were closed, and temporary secrets were destroyed after acceptance.
+
+Evidence filenames above are relative to the audit orb's
+`.amp/in/artifacts/ubuntu-acceptance/`, which is not committed. Exported JSON
+contains metadata and credential fingerprints, not keys or encrypted vaults.
+The [GPUI cutover audit, section 44](https://ampcode.com/artifacts/gpui-audit-va-ke-hoach-cutover-khoi-macos-swift-d05761c6-5300-4372-b2fe-db59919d7748?version=1)
+holds the review record. Access to that audit follows its existing sharing.
+
+### Distribution remains a separate decision
+
+`master` subsequently acquired `heapless 0.9.4` and the host error-contract
+fix. Do not transfer these exact-package results to that changed candidate.
+The final `a6735cd` scan found 22 advisory IDs across 13 packages, including
+active Linux `zbus 5.19.0` DoS advisory `RUSTSEC-2026-0724`. See
+[dependency triage](../../apps/desktop/DEPENDENCY-TRIAGE.md) for scope and
+dispositions. No risk waiver is recorded here. Native macOS acceptance and
+final notarized, quarantined first launch remain open. Windows remains
+experimental and unsupported.

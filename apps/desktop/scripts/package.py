@@ -159,7 +159,9 @@ def portable(args, binary, output):
         else:
             notes += "The in-app updater verifies Ed25519 signatures; it needs write access beside the executable.\n"
         if windows:
-            notes += "Windows x64" + (", Windows 11 Preview target" if args.preview else "") + ". This portable build has no Authenticode signature; Windows may show SmartScreen warnings.\n"
+            notes += "Windows x64" + (", Windows 11 experimental Preview, not supported" if args.preview else "") + ". This portable build has no Authenticode signature; Windows may show SmartScreen warnings.\n"
+            if args.preview:
+                notes += "Native C1-C3 acceptance and SmartScreen/Defender behavior have not been verified. Windows acceptance does not gate the first macOS/Ubuntu Preview.\n"
         else:
             notes += "Linux x64, Ubuntu 24.04 or compatible glibc 2.39+. Requires Vulkan with a working GPU driver, X11/Wayland, fontconfig, FreeType and xkbcommon.\nOptionally install the binary in ~/.local/bin, the PNG in ~/.local/share/icons/hicolor/512x512/apps, and the desktop file in ~/.local/share/applications.\n"
             if args.preview:
